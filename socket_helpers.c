@@ -25,7 +25,7 @@ int setNonBlocking(int fd) {
 int createIpv4Socket() {
   int sockfd = socket(AF_INET, SOCK_STREAM, 0);
   if (sockfd == -1) {
-    printf("error creating socket");
+    printf("error creating socket (socket syscall)");
     return -1;
   }
 
@@ -35,5 +35,5 @@ int createIpv4Socket() {
     printf("error setting socketopt: %s", strerror(errno));
     return -1;
   }
-  return 0;
+  return sockfd;
 }

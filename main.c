@@ -10,14 +10,16 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include "socket_helpers.c"
+#include "connection.c"
 
 
 typedef enum {
   WAITING,
-  READING,
+  PROCESSING,
   WRITING,
 } ConnectionState;
+
+const int MAX_MESSAGE_SIZE = 4028;
 
 
 typedef struct {
@@ -49,7 +51,6 @@ int readAll(int clientFd, char *buf, u_int32_t size) {
 int processRequest(int clientFd) {
   u_int32_t size = 0;
   ssize_t n = read(clientFd, &size, sizeof(u_int32_t));
-
   char* buf = (char*)malloc(size * sizeof(char));
   readAll(clientFd, buf, size);
   printf("client said: %s\n", buf);
@@ -61,9 +62,10 @@ int main(void) {
 
   int sockfd = createIpv4Socket();
   if (sockfd < 1) {
-    printf("error creating socket: %d\n", errno);
+    printf("error creating socket: %d\n", sockfd);
     return -1;
   }
+  printf("created binding socket: %d\n", sockfd);
 
 
   int rval = setNonBlocking(sockfd);
@@ -92,14 +94,13 @@ int main(void) {
   printf("starting event loop\n");
 
   // Event Loop
-  struct pollfd *pfds[100];
-  Conn *conns[100];
+  struct pollfd pfds[100];
+  Conn conns[100];
 
   // the first entry will be fd used for accepting new connections
-  Conn *bindConn = {sockfd, WAITING};
-  struct pollfd *bindPfd = {sockfd, POLLIN};
-  conns[0] = bindConn;
-  pfds[0] = bindPfd;
+  // Conn bindConn =
+  conns[0] = (Conn) {.fd = sockfd, .connState = WAITING};
+  pfds[0] = (struct pollfd) {.fd = sockfd, .events = POLLIN};
   nfds_t currConns = 1;
 
   while (true) {
@@ -121,37 +122,45 @@ int main(void) {
     2. if only partial message was written, keep state as WRITING
     */
 
-    int rval = poll(pfds, currConns, 1000);
+    int rval = poll(pfds, currConns, 2000);
     if (rval == -1) {
       printf("poll returned error\n");
       continue;
     }
+    // if (rval == 0) {
+    //   printf("poll timeout\n");
+    //   continue;
+    // }
 
+    // 1. process any data on pre-existing connections
     for (int i = 1; i < currConns; i++) {
-      if (pfds[i]->revents & POLLIN) {
-        // there is data to read
-        if (conns[i]->connState == READING) {
-          // this connection is READING data
+      if (pfds[i].revents & POLLIN) {
+        if (conns[i].connState == WAITING) {
+          // data to be read and no previous cmd is running
+          int connfd = pfds[i].fd;
 
+          printf("processing data on fd: %d\n", connfd);
+          // conns[i].connState == PROCESSING;
+          processRequest(connfd);
+        } else if(conns[i].connState == PROCESSING) {
+          // this connection already has data that is being processed, do not read for now
+          printf("data received but connection");
         }
+
+        // TODO: implement connection closure
+        // close(connfd);
       }
-      
     }
 
-    // accept any new connections if available
-    if (pfds[0]->revents & POLLIN) {
+    // 2. accept any new connections if available
+    if (pfds[0].revents & POLLIN) {
       int newConnFd = acceptNewConnection(sockfd);
-      struct pollfd *newPfd = {newConnFd, POLLIN};
-      Conn *newConnEntry = {newConnFd, WAITING};
-
-      pfds[currConns] = newPfd;
-      conns[currConns] = newConnEntry;
-      currConns += 1; 
+      printf("accepted connection on fd: %d\n", newConnFd);
+      conns[currConns] = (Conn) {.fd = newConnFd, .connState = WAITING};
+      pfds[currConns] = (struct pollfd) {.fd = newConnFd, .events = POLLIN};;
+      currConns += 1;
     }
 
-    // printf("\naccepted connection on fd: %d\n", connfd);
-    // processRequest(connfd);
-    // close(connfd);
   }
   return 0;
 }
