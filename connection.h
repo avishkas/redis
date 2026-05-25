@@ -1,0 +1,2 @@
+
+int acceptNewConnection(int sockfd);

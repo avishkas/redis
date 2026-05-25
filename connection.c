@@ -1,4 +1,5 @@
-#include "socket_helpers.c"
+#include <stdio.h>
+#include "socket_helpers.h"
 #include <netinet/in.h>
 
 int acceptNewConnection(int sockfd) {

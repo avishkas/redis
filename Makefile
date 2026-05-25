@@ -1,3 +1,3 @@
 
 build: main.c
-	clang main.c -o main
+	clang *.c -o main

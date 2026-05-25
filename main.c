@@ -10,7 +10,9 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include "connection.c"
+#include "connection.h"
+#include "cmd_executor.h"
+#include "socket_helpers.h"
 
 
 typedef enum {
@@ -48,13 +50,21 @@ int readAll(int clientFd, char *buf, u_int32_t size) {
   return 0;
 }
 
-int processRequest(int clientFd) {
-  u_int32_t size = 0;
-  ssize_t n = read(clientFd, &size, sizeof(u_int32_t));
-  char* buf = (char*)malloc(size * sizeof(char));
-  readAll(clientFd, buf, size);
+char* captureCmd(int clientFd, u_int32_t cmdSize) {
+  char* buf = (char*)malloc(cmdSize * sizeof(char));
+  readAll(clientFd, buf, cmdSize);
   printf("client said: %s\n", buf);
   return 0;
+}
+
+u_int32_t getCmdSize(int clientFd) {
+  u_int32_t size = 0;
+  ssize_t n = read(clientFd, &size, sizeof(u_int32_t));
+  if (n != 4) {
+    printf("couldn't read msg size, n = %ld - %s", n, strerror(errno));
+    return -1;
+  }
+  return size;
 }
 
 int main(void) {
@@ -141,7 +151,11 @@ int main(void) {
 
           printf("processing data on fd: %d\n", connfd);
           // conns[i].connState == PROCESSING;
-          processRequest(connfd);
+          u_int32_t cmdSize = getCmdSize(connfd);
+          char *cmd = captureCmd(connfd, cmdSize);
+          executeCmd(cmdSize, cmd);
+
+          // TODO write back response to client
         } else if(conns[i].connState == PROCESSING) {
           // this connection already has data that is being processed, do not read for now
           printf("data received but connection");

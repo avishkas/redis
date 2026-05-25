@@ -1,6 +1,6 @@
 #include <stdlib.h>
 
-static const INIT_SIZE = 100;
+static const int INIT_SIZE = 100;
 
 typedef struct {
     int size;
@@ -27,5 +27,5 @@ int appendVec(Vector *vec, void* elem) {
     // *pos = *vec;
 
     // vec.
-    // return 0;
+    return -1;
 }

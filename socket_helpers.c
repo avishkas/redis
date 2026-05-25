@@ -1,6 +1,10 @@
+#include <stdio.h>
+#include <string.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/socket.h>
+
+#include "socket_helpers.h"
 
 int setNonBlocking(int fd) {
   errno = 0;
